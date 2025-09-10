@@ -1,0 +1,88 @@
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.6.xsd">
+
+    <changeSet id="create-idx_post_author_created" author="dasha">
+        <preConditions>
+            <and>
+                <columnExists tableName="posts" columnName="author_id"/>
+            </and>
+            <and>
+                <columnExists tableName="posts" columnName="created_at"/>
+            </and>
+            <and>
+                <not>
+                    <indexExists indexName="idx_post_author_created"/>
+                </not>
+            </and>
+        </preConditions>
+
+        <createIndex tableName="posts" indexName="idx_post_author_created">
+            <column name="author_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="create-idx_post_editor_created" author="dasha">
+        <preConditions>
+            <and>
+                <columnExists tableName="posts" columnName="editor_id"/>
+            </and>
+            <and>
+                <columnExists tableName="posts" columnName="created_at"/>
+            </and>
+            <and>
+                <not>
+                    <indexExists indexName="idx_post_editor_created"/>
+                </not>
+            </and>
+        </preConditions>
+
+        <createIndex tableName="posts" indexName="idx_post_editor_created">
+            <column name="editor_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="create-idx_comment_user_created" author="dasha">
+        <preConditions>
+            <and>
+                <columnExists tableName="comments" columnName="user_id"/>
+            </and>
+            <and>
+                <columnExists tableName="comments" columnName="created_at"/>
+            </and>
+            <and>
+                <not>
+                    <indexExists indexName="idx_comment_user_created"/>
+                </not>
+            </and>
+        </preConditions>
+
+        <createIndex tableName="comments" indexName="idx_comment_user_created">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="create-idx_like_user_created" author="dasha">
+        <preConditions>
+            <and>
+                <columnExists tableName="likes" columnName="user_id"/>
+            </and>
+            <and>
+                <columnExists tableName="likes" columnName="created_at"/>
+            </and>
+            <and>
+                <not>
+                    <indexExists indexName="idx_like_user_created"/>
+                </not>
+            </and>
+        </preConditions>
+
+        <createIndex tableName="likes" indexName="idx_like_user_created">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

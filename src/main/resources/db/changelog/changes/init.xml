@@ -1,0 +1,294 @@
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.6.xsd">
+
+    <changeSet id="create-table-users" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="users"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="users">
+            <column name="id" autoIncrement="true" type="bigint">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_users"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="username" type="varchar(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+
+    <changeSet id="create-table-posts" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="posts"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="posts">
+            <column name="id" autoIncrement="true" type="bigint">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_posts"/>
+            </column>
+            <column name="author_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_posts_author_id" references="users(id)"/>
+            </column>
+            <column name="editor_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_posts_editor_id" references="users(id)"/>
+            </column>
+            <column name="title" type="varchar(255)"/>
+            <column name="content" type="text"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="content_tsv" type="tsvector"/>
+            <column name="title_tsv" type="tsvector"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="populate-content_tsvector-for-posts" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="posts" columnName="content_tsv"/>
+        </preConditions>
+
+        <sql>
+            UPDATE posts SET content_tsv = to_tsvector('russian', content);
+        </sql>
+    </changeSet>
+
+    <changeSet id="create-content_tsv_idx-on-posts" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists indexName="content_tsv_idx" tableName="posts"/>
+            </not>
+        </preConditions>
+
+        <sql>
+            CREATE INDEX content_tsv_idx ON posts USING GIN (content_tsv);
+        </sql>
+    </changeSet>
+
+    <changeSet id="create-post-content_tsv_trigger" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'content_tsvector_update';
+            </sqlCheck>
+        </preConditions>
+
+        <sql splitStatements="false">
+        <![CDATA[
+            CREATE OR REPLACE FUNCTION content_tsv_trigger() RETURNS trigger AS $$
+            BEGIN
+                NEW.content_tsv := to_tsvector('russian', NEW.content);
+            RETURN NEW;
+            END;
+        $$ LANGUAGE plpgsql;
+            ]]>
+    </sql>
+
+        <sql>
+        <![CDATA[
+            CREATE TRIGGER content_tsvector_update
+                BEFORE INSERT OR UPDATE ON posts
+                FOR EACH ROW
+                EXECUTE PROCEDURE content_tsv_trigger();
+            ]]>
+    </sql>
+    </changeSet>
+
+    <changeSet id="populate-title_tsvector-for-posts" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="posts" columnName="title_tsv"/>
+        </preConditions>
+
+        <sql>
+            UPDATE posts SET title_tsv = to_tsvector('russian', title);
+        </sql>
+    </changeSet>
+
+    <changeSet id="create-title_tsv_idx-on-posts" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists indexName="title_tsv_idx" tableName="posts"/>
+            </not>
+        </preConditions>
+
+        <sql>
+            CREATE INDEX title_tsv_idx ON posts USING GIN (title_tsv);
+        </sql>
+    </changeSet>
+
+    <changeSet id="create-post-title_tsv_trigger" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'title_tsvector_update';
+            </sqlCheck>
+        </preConditions>
+
+        <sql splitStatements="false">
+        <![CDATA[
+            CREATE OR REPLACE FUNCTION title_tsv_trigger() RETURNS trigger AS $$
+            BEGIN
+                NEW.title_tsv := to_tsvector('russian', NEW.title);
+            RETURN NEW;
+            END;
+        $$ LANGUAGE plpgsql;
+            ]]>
+    </sql>
+
+        <sql>
+        <![CDATA[
+            CREATE TRIGGER title_tsvector_update
+                BEFORE INSERT OR UPDATE ON posts
+                FOR EACH ROW
+                EXECUTE PROCEDURE title_tsv_trigger();
+            ]]>
+    </sql>
+    </changeSet>
+
+    <changeSet id="create-table-tags" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="tags"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="tags">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_tags"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    
+    <changeSet id="create-index-on-tags-name" author="dasha">
+        <preConditions>
+            <and>
+                <columnExists tableName="tags" columnName="name"/>
+            </and>
+            <and>
+                <not>
+                    <indexExists indexName="idx_tags_name"/>
+                </not>
+            </and>
+        </preConditions>
+        
+        <createIndex tableName="tags" indexName="idx_tags_name">
+            <column name="name"/>
+        </createIndex>
+    </changeSet>
+
+    <!--
+    Когда один пост может иметь несколько тегов, лучше использовать
+    отдельную таблицу для тегов и связующую таблицу (many-to-many).
+    Обеспечит быстрые выборки постов по тегам, отсутствие дублирования в данных, гибкость в расширении и поддержке.
+    -->
+    <changeSet id="create-table-posts_tags" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="posts_tags"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="posts_tags">
+            <column name="post_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tag_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="posts_tags" columnNames="post_id, tag_id" constraintName="pk_post_tags"/>
+
+        <addForeignKeyConstraint
+                constraintName="fk_post_tags_post"
+                baseTableName="posts_tags"
+                baseColumnNames="post_id"
+                referencedTableName="posts"
+                referencedColumnNames="id"
+                onDelete="CASCADE"/>
+        <addForeignKeyConstraint
+                constraintName="fk_post_tags_tag"
+                baseTableName="posts_tags"
+                baseColumnNames="tag_id"
+                referencedTableName="tags"
+                referencedColumnNames="id"
+                onDelete="CASCADE"/>
+    </changeSet>
+
+    <changeSet id="create-table-likes" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="likes"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="likes">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_likes"/>
+            </column>
+            <column name="user_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_likes_users" references="users(id)"/>
+            </column>
+            <column name="post_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_likes_posts" references="posts(id)"/>
+            </column>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="create-table-comments" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="comments"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="comments">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_comments"/>
+            </column>
+            <column name="post_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_comments_posts" references="posts(id)"/>
+            </column>
+            <column name="user_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_comments_users" references="users(id)"/>
+            </column>
+            <column name="text" type="text" />
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="create-table-post_audit_log" author="dasha">
+        <preConditions>
+            <not>
+                <tableExists tableName="post_audit_log"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="post_audit_log">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="post_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_audit_posts" references="posts(id)"/>
+            </column>
+            <column name="author_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_audit_author_id" references="users(id)"/>
+            </column>
+            <column name="editor_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_audit_editor_id" references="users(id)"/>
+            </column>
+            <column name="title" type="varchar(255)"/>
+            <column name="content" type="text"/>
+            <column name="change_type" type="varchar(50)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

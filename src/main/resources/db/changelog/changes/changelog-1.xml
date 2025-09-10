@@ -1,0 +1,49 @@
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.6.xsd">
+
+    <changeSet id="create-post-audit-trigger" author="dasha">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_post_audit';
+            </sqlCheck>
+        </preConditions>
+
+        <sql splitStatements="false">
+        <![CDATA[
+            CREATE OR REPLACE FUNCTION fn_post_audit_log() RETURNS trigger AS $$
+            BEGIN
+            IF TG_OP = 'INSERT' THEN
+                INSERT INTO post_audit_log
+                    (id, post_id, author_id, editor_id, title, content, created_at, updated_at, change_type)
+                VALUES
+                    (nextval('post_audit_log_id_seq'), NEW.id, NEW.author_id, NEW.editor_id, NEW.title, NEW.content, NEW.created_at, CURRENT_TIMESTAMP, TG_OP);
+            RETURN NEW;
+            ELSIF TG_OP = 'UPDATE' THEN
+                INSERT INTO post_audit_log
+                    (id, post_id, author_id, editor_id, title, content, created_at, updated_at, change_type)
+                VALUES
+                    (nextval('post_audit_log_id_seq'), OLD.id, OLD.author_id, OLD.editor_id, OLD.title, OLD.content, OLD.created_at, CURRENT_TIMESTAMP, TG_OP);
+            RETURN NEW;
+            ELSIF TG_OP = 'DELETE' THEN
+                INSERT INTO post_audit_log
+                    (id, post_id, author_id, editor_id, title, content, created_at, updated_at, change_type)
+                VALUES
+                    (nextval('post_audit_log_id_seq'), OLD.id, OLD.author_id, OLD.editor_id, OLD.title, OLD.content, OLD.created_at, CURRENT_TIMESTAMP, TG_OP);
+            RETURN OLD;
+            END IF;
+            END;
+        $$ LANGUAGE plpgsql;
+            ]]>
+    </sql>
+
+        <sql>
+        <![CDATA[
+            CREATE TRIGGER trg_post_audit
+                AFTER INSERT OR UPDATE OR DELETE ON posts
+                FOR EACH ROW
+                EXECUTE FUNCTION fn_post_audit_log();
+            ]]>
+    </sql>
+    </changeSet>
+</databaseChangeLog>

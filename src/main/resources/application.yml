@@ -1,0 +1,18 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: blog
+  liquibase:
+    enabled: true
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:32768/demo?currentSchema=demo
+    change-log: classpath:/db/changelog/master.xml
+    user: postgres
+    password: password
+  datasource:
+    url: jdbc:postgresql://localhost:32768/demo?currentSchema=demo
+    username: postgres
+    password: password
+    hikari:
+      maximum-pool-size: 5
