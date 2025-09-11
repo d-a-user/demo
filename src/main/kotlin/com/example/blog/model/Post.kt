@@ -47,7 +47,7 @@ data class Post(
     @OneToMany(mappedBy = "post", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
     val likes: List<Like> = emptyList(),
 
-    @ManyToMany
+    @ManyToMany(cascade = [CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE])
     @JoinTable(
         name = "posts_tags",
         joinColumns = [JoinColumn(name = "post_id")],
